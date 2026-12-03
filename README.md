@@ -145,6 +145,7 @@ In plain JS the same modules work without `types.ts` and the type annotations.
 - [Modules](docs/modules.md) - loading, hooks, module names, the service registry and shutdown
 - [Testing](docs/testing.md) - writing simple tests for a service
 - [Building stack packages](docs/stack-packages.md) - packaging shared modules for many services
+- [Logging](docs/logging.md) - the log records the framework writes
 - [API](docs/api.md) - every export
 
 ## Migrating from 2.x
