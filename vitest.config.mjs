@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['lcov', 'text'],
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/types.*'],
+      exclude: ['src/**/*.test.ts', 'src/test-fixtures/**', 'src/types.*'],
     },
   },
 });

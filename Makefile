@@ -22,6 +22,10 @@ node_modules: package.json
 	$(NPM) install || (rm -rf $@; exit 1)
 	test -d $@ && touch $@ || true
 
+.PHONY: typecheck
+typecheck: node_modules
+	$(NPM_BIN)/tsc -p tsconfig.json --noEmit
+
 .PHONY: test
-test: dist
+test: typecheck
 	$(NPM_BIN)/vitest run --coverage --bail 1

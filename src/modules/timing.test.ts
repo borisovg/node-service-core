@@ -1,12 +1,12 @@
 import { strictEqual } from 'node:assert';
-import type { CoreServiceRegistry } from '..';
-import { loadModules } from '../modules';
+import type { ServiceRegistry } from '../index.ts';
+import { loadModules } from '../modules.ts';
 
 describe('modules/timing', () => {
-  const sr = {} as CoreServiceRegistry;
+  const sr = { core: {} } as ServiceRegistry;
 
   beforeAll(async () => {
-    await loadModules(sr, `${__dirname}/timing.ts`);
+    await loadModules(sr, import.meta.dirname, ['timing.ts']);
   });
 
   it('makeTimer returns function that returns diff in milliseconds', () => {

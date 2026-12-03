@@ -1,6 +1,6 @@
 import { deepStrictEqual, strictEqual } from 'node:assert';
-import { getLogger, setLogger } from './logger';
-import type { Logger } from './types';
+import { getLogger, setLogger } from './logger.ts';
+import type { Logger } from './types.ts';
 
 describe('logger', () => {
   const logs: [string, Record<string, unknown>][] = [];
@@ -26,7 +26,8 @@ describe('logger', () => {
 
   afterEach(() => logs.splice(0));
 
-  it('default logger does nothing', () => {
+  it('default logger writes only errors, to console.error', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const log = getLogger();
 
     log.debug({ message: 'debug message' });
@@ -35,7 +36,9 @@ describe('logger', () => {
     log.trace({ message: 'trace message' });
     log.warn({ message: 'warn message' });
 
+    deepStrictEqual(spy.mock.calls, [[{ message: 'error message' }]]);
     strictEqual(logs.length, 0);
+    spy.mockRestore();
   });
 
   it('uses real logger if configured', () => {
@@ -55,5 +58,22 @@ describe('logger', () => {
     deepStrictEqual(logs[2], ['info', { message: 'info message' }]);
     deepStrictEqual(logs[3], ['trace', { message: 'trace message' }]);
     deepStrictEqual(logs[4], ['warn', { message: 'warn message' }]);
+  });
+
+  it('ignores levels the configured logger does not have', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    setLogger({ info: testLogger.info });
+
+    const log = getLogger();
+
+    log.debug({ message: 'debug message' });
+    log.error({ message: 'error message' });
+    log.info({ message: 'info message' });
+    log.trace({ message: 'trace message' });
+    log.warn({ message: 'warn message' });
+
+    deepStrictEqual(logs, [['info', { message: 'info message' }]]);
+    strictEqual(spy.mock.calls.length, 0);
+    spy.mockRestore();
   });
 });

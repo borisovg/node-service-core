@@ -28,6 +28,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/modules/**", "src/test-fixtures/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single"

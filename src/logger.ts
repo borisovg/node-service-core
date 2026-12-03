@@ -1,7 +1,11 @@
-import type { Logger } from './types';
+import type { Logger } from './types.ts';
 
-// default logger that does nothing
-const defaultLogger: Partial<Logger> = {};
+const defaultLogger: Partial<Logger> = {
+  error(params) {
+    // biome-ignore lint/suspicious/noConsole: fallback when no logger is set
+    console.error(params);
+  },
+};
 let logger: Partial<Logger> | undefined;
 
 const loggerProxy: Logger = {
@@ -43,4 +47,14 @@ export function getLogger() {
 
 export function setLogger(log?: Partial<Logger>) {
   logger = log;
+}
+
+export function describeError(reason: unknown) {
+  return reason instanceof Error
+    ? {
+        code: (reason as NodeJS.ErrnoException).code,
+        message: reason.message,
+        stack: reason.stack,
+      }
+    : { value: reason };
 }

@@ -1,55 +1,122 @@
-import { getLogger } from '../../logger';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { getLogger } from '../../logger.ts';
 
-export type LoopFn = () => Promise<void> | void;
+const callers = new AsyncLocalStorage<object | undefined>();
+
+export function outsideRun<T>(fn: () => T) {
+  return callers.run(undefined, fn);
+}
+
+export type LoopFn = (remove: () => void) => Promise<void> | void;
 
 export class Loop {
-  private running: Promise<void> | undefined;
-  private log = getLogger();
-  private started = false;
-  private timer: NodeJS.Timeout | undefined;
+  readonly id: string;
+  #interval: number;
+  #fn: () => Promise<void> | void;
+  #runs: Map<object, Promise<void>> = new Map();
+  #isRunning = false;
+  #log = getLogger();
+  #isStarted = false;
+  #isEnded = false;
+  #timer: NodeJS.Timeout | undefined;
 
-  constructor(
-    readonly id: string,
-    private interval: number,
-    private fn: LoopFn,
-  ) {
-    this.start();
+  constructor(id: string, interval: number, fn: () => Promise<void> | void) {
+    this.id = id;
+    this.#interval = interval;
+    this.#fn = fn;
   }
 
   start() {
     const { id } = this;
 
-    if (this.started) {
-      this.log.warn({ id, message: 'loop already started' });
+    this.#assertNotEnded();
+
+    if (this.#isStarted) {
+      this.#log.warn({ id, message: 'loop already started' });
       return;
     }
 
-    this.started = true;
-    this.log.info({ id, message: 'loop started' });
+    this.#isStarted = true;
+    this.#log.info({ id, message: 'loop started' });
 
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    const that = this;
+    if (!this.#isRunning) {
+      this.#run();
+    }
+  }
 
-    (function loop() {
-      that.running = that.tick().then(() => {
-        that.running = undefined;
+  #run() {
+    this.#isRunning = true;
 
-        if (that.started) {
-          that.timer = setTimeout(loop, that.interval);
+    // a failed run is deliberately left unhandled, so it crashes the process
+    void this.#execute(Promise.resolve()).then(
+      () => {
+        this.#isRunning = false;
+
+        if (this.#isStarted) {
+          this.#timer = setTimeout(() => this.#run(), this.#interval);
         }
-      });
-    })();
+      },
+      (error) => {
+        this.#isRunning = false;
+        throw error;
+      },
+    );
   }
 
   async stop() {
-    this.started = false;
-    clearTimeout(this.timer);
-    this.log.info({ id: this.id, message: 'loop stopped' });
-    await this.running;
+    this.#isStarted = false;
+    clearTimeout(this.#timer);
+    this.#log.info({ id: this.id, message: 'loop stopped' });
+
+    const own = callers.getStore();
+    const others = () =>
+      Array.from(this.#runs)
+        .filter(([run]) => run !== own)
+        .map(([, finished]) => finished);
+
+    while (others().length) {
+      await Promise.all(others());
+    }
+  }
+
+  end() {
+    this.#isEnded = true;
+    return this.stop();
   }
 
   async tick() {
-    this.log.debug({ id: this.id, message: 'loop tick' });
-    await this.fn();
+    this.#assertNotEnded();
+    await this.#execute();
+  }
+
+  async #execute(after?: Promise<void>) {
+    this.#log.debug({ id: this.id, message: 'loop tick' });
+
+    const run = {};
+    let finish!: () => void;
+
+    this.#runs.set(
+      run,
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    try {
+      if (after) {
+        await after;
+      }
+
+      await callers.run(run, () => this.#fn());
+    } finally {
+      this.#runs.delete(run);
+      finish();
+    }
+  }
+
+  #assertNotEnded() {
+    if (this.#isEnded) {
+      throw new Error(`Loop "${this.id}" has ended`);
+    }
   }
 }

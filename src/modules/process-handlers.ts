@@ -1,56 +1,50 @@
-import { getLogger } from '../logger';
-import type { CoreServiceRegistry } from '../types';
+import { describeError, getLogger } from '../logger.ts';
+import { ServiceModule } from '../service-module.ts';
+import type { ServiceRegistry } from '../types.ts';
+import { add } from './shutdown.ts';
 
 const log = getLogger();
 
-let handlers!: {
-  error: ReturnType<typeof handleError>;
-  SIGINT: ReturnType<typeof handleSIGINT>;
-  SIGTERM: ReturnType<typeof handleSIGTERM>;
-};
+export default new ServiceModule({
+  onLoad(sr) {
+    const error = handleError(sr);
+    const SIGINT = handleSIGINT(sr);
+    const SIGTERM = handleSIGTERM(sr);
 
-export function $onLoad(sr: CoreServiceRegistry) {
-  handlers = {
-    error: handleError(sr),
-    SIGINT: handleSIGINT(sr),
-    SIGTERM: handleSIGTERM(sr),
-  };
+    process.on('uncaughtException', error);
+    process.on('unhandledRejection', error);
 
-  process.once('uncaughtException', handlers.error);
-  process.once('unhandledRejection', handlers.error);
+    process.on('SIGINT', SIGINT);
+    process.on('SIGTERM', SIGTERM);
 
-  process.once('SIGINT', handlers.SIGINT);
-  process.once('SIGTERM', handlers.SIGTERM);
-}
+    add('core::process-handlers', () => {
+      process.removeListener('uncaughtException', error);
+      process.removeListener('unhandledRejection', error);
 
-export function $onShutdown() {
-  process.removeListener('uncaughtException', handlers.error);
-  process.removeListener('unhandledRejection', handlers.error);
-
-  process.removeListener('SIGINT', handlers.SIGINT);
-  process.removeListener('SIGTERM', handlers.SIGTERM);
-}
-
-function handleError(sr: CoreServiceRegistry) {
-  return (err: Record<string, unknown>) => {
-    log.error({
-      error: { code: err.code, message: err.message, stack: err.stack },
-      message: 'crash',
+      process.removeListener('SIGINT', SIGINT);
+      process.removeListener('SIGTERM', SIGTERM);
     });
-    sr.core.shutdown.run(() => process.exit(1));
+  },
+});
+
+function handleError(sr: ServiceRegistry) {
+  return (reason: unknown) => {
+    log.error({ error: describeError(reason), message: 'crash' });
+
+    sr.core.shutdown.exit(1);
   };
 }
 
-function handleSIGINT(sr: CoreServiceRegistry) {
+function handleSIGINT(sr: ServiceRegistry) {
   return () => {
     log.info({ message: 'received SIGINT' });
-    sr.core.shutdown.run();
+    sr.core.shutdown.exit(0);
   };
 }
 
-function handleSIGTERM(sr: CoreServiceRegistry) {
+function handleSIGTERM(sr: ServiceRegistry) {
   return () => {
     log.info({ message: 'received SIGTERM' });
-    sr.core.shutdown.run();
+    sr.core.shutdown.exit(0);
   };
 }
