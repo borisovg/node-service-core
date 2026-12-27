@@ -52,6 +52,14 @@ describe('a service in its own process', () => {
     strictEqual(code, 0);
   });
 
+  // the test must time out long before the default start-up and shutdown timeouts
+  it('ends on its own after a shutdown that does not exit', async () => {
+    const { code, stdout } = await run('shutdown-without-exit');
+
+    strictEqual(stdout, 'ready\nclosed\n');
+    strictEqual(code, 0);
+  }, 5000);
+
   it('logs the failed hook, then the crash, and exits with code 1', async () => {
     const { code, stdout, stderr } = await run('fail-hook');
     const failed = stderr.indexOf("message: 'hook failed'");

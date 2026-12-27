@@ -18,7 +18,7 @@ describe('modules/timing', () => {
     strictEqual(sr.core.timing.makeTimer()(), 10);
   });
 
-  it('makeTimer returns function that returns diff in milliseconds', () => {
+  it('makeTimerNs returns function that returns diff in nanoseconds', () => {
     const t1 = process.hrtime.bigint();
     const t2 = t1 + 100n;
 

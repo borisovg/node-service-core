@@ -108,6 +108,16 @@ describe('modules', () => {
       deepStrictEqual(binds(), ['bind:http', 'bind:http:v1:users']);
     });
 
+    it('ignores repeated separators at the end of a listed directory', async () => {
+      for (const entry of ['http//', 'http\\\\']) {
+        calls.splice(0);
+        await load({ dir: `${fixtures}/tree`, only: [entry] });
+
+        deepStrictEqual(binds(), ['bind:http', 'bind:http:v1:users']);
+        await shutdown();
+      }
+    });
+
     it('looks entries up under every path', async () => {
       await load({
         dir: [`${fixtures}/tree`, `${fixtures}/dotted`],
@@ -805,6 +815,27 @@ describe('modules', () => {
 
       strictEqual(errors[0]?.phase, 'running');
     });
+  });
+
+  it('removes only the final extension from a module name', async () => {
+    await load({ dir: `${fixtures}/double-extension` });
+
+    strictEqual(calls[0], 'bind:report.js');
+  });
+
+  it('rejects with the error of a hook that fails during a shutdown that does not exit', async () => {
+    await failsWith(
+      load({ dir: `${fixtures}/fail-in-shutdown` }),
+      /^failed during shutdown$/,
+    );
+  });
+
+  it('runs an action that work left running by a hook adds before the actions of its step', async () => {
+    await load({ dir: `${fixtures}/left-running` });
+    await new Promise((resolve) => setImmediate(resolve));
+    await shutdown();
+
+    deepStrictEqual(calls, ['close:late', 'close:mod']);
   });
 
   it('rejects a second start without a shutdown when action IDs clash', async () => {

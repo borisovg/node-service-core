@@ -1,5 +1,5 @@
 import { strictEqual } from 'node:assert';
-import { ServiceModule } from './service-module.ts';
+import { isServiceModule, ServiceModule } from './service-module.ts';
 import type { ServiceRegistry } from './types.ts';
 
 describe('service-module', () => {
@@ -17,6 +17,14 @@ describe('service-module', () => {
 
     strictEqual(args[0], sr);
     strictEqual(args[1], 'foo');
+  });
+
+  it('recognises only a ServiceModule', () => {
+    for (const value of [null, undefined, 'module', {}]) {
+      strictEqual(isServiceModule(value), false);
+    }
+
+    strictEqual(isServiceModule(new ServiceModule({})), true);
   });
 
   it('leaves a hook the module does not define undefined', () => {

@@ -415,6 +415,35 @@ describe('modules/shutdown', () => {
     strictEqual(next.mock.calls.length, 0);
   });
 
+  it('leaves loops added after a timed-out shutdown has returned', async () => {
+    const other = { core: {} } as ServiceRegistry;
+    await loadModules(other, `${import.meta.dirname}/loops`, ['index.ts']);
+    vi.spyOn(
+      getConfig().core.shutdown,
+      'shutdownTimeout',
+      'get',
+    ).mockReturnValue(10);
+    let finish = () => {};
+    setLogger({});
+
+    sr.core.shutdown.add(
+      'SLOW',
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    await sr.core.shutdown.run();
+    setLogger();
+    const loop = other.core.loops.add('after', 1000, () => {});
+    finish();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    strictEqual(other.core.loops.get('after'), loop);
+    await other.core.loops.remove('after');
+  });
+
   it('does not exit the process', async () => {
     const spy = vi
       .spyOn(process, 'exit')
