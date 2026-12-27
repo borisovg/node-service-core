@@ -23,15 +23,15 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
-    "@types/node": "^26.6.11",
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/borisovg/node-service-core.git"
   },
-  "packageManager": "pnpm@11.29.0+sha512.d913f9b37cd5fe6780052e809774edabb7bdcf69a6e6d9b8fd3b38bc052fa8a7d891b6c201a38fb504a07ffce2e5e8c262ef54fb8f57db62f22d353a30bc8a96"
+  "packageManager": "pnpm@12.31.0"
 }
