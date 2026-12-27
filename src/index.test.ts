@@ -114,7 +114,11 @@ describe('index', () => {
   });
 
   it('shares one core between load calls that overlap, and leaves no handler behind', async () => {
-    const listeners = process.listenerCount('SIGTERM');
+    const count = () =>
+      ['SIGINT', 'SIGTERM', 'uncaughtException', 'unhandledRejection'].map(
+        (event) => process.listenerCount(event),
+      );
+    const listeners = count();
 
     const [sr1, sr2] = await Promise.all([
       core.load({ dir: empty }),
@@ -122,11 +126,14 @@ describe('index', () => {
     ]);
 
     strictEqual(sr1.core, sr2.core);
-    strictEqual(process.listenerCount('SIGTERM'), listeners + 1);
+    deepStrictEqual(
+      count(),
+      listeners.map((n) => n + 1),
+    );
 
     await core.shutdown();
 
-    strictEqual(process.listenerCount('SIGTERM'), listeners);
+    deepStrictEqual(count(), listeners);
   });
 
   it('rejects when a module adds an action under an ID the core uses in that phase', async () => {

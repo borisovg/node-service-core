@@ -72,11 +72,20 @@ describe('modules/loops', () => {
       process.once('unhandledRejection', resolve);
     });
 
-    sr.core.loops.add('test', 1000, () => {
-      throw error;
+    let runs = 0;
+    const loop = sr.core.loops.add('test', 1000, () => {
+      if (++runs === 1) {
+        throw error;
+      }
     });
 
     strictEqual(await crash, error);
+
+    await loop.stop();
+    loop.start();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    strictEqual(runs, 2);
   });
 
   it('waits for a run in progress when stopping, removing and shutting down', async () => {
@@ -115,6 +124,25 @@ describe('modules/loops', () => {
   it('does not throw when starting an already started loop', () => {
     const loop = sr.core.loops.add('test', 5, () => {});
     loop.start();
+  });
+
+  it('keeps one schedule when started again while waiting for the next run', async () => {
+    vi.useFakeTimers();
+
+    try {
+      let runs = 0;
+      const loop = sr.core.loops.add('test', 1000, () => {
+        runs++;
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      loop.start();
+      await vi.advanceTimersByTimeAsync(2000);
+
+      strictEqual(runs, 3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('exposes a method to stop and manually tick the loop', () =>
